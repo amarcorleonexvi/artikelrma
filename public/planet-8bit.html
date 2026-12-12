@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planet 8-Bit Bergerak</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #070812;
+      color: #e2e8f0;
+      font-family: "Courier New", Courier, monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+
+    .arcade-frame {
+      background: #101326;
+      border: 4px solid #334155;
+      box-shadow:
+        0 0 0 4px #070812,
+        0 0 0 8px #1e293b,
+        0 20px 50px rgba(0, 0, 0, 0.8);
+      padding: 16px;
+      max-width: 760px;
+      width: 100%;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 2px dashed #2d3748;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .title {
+      font-size: 16px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      color: #fde047;
+      text-shadow: 2px 2px 0 #854d0e;
+    }
+
+    .status {
+      font-size: 12px;
+      color: #38bdf8;
+      letter-spacing: 1px;
+    }
+
+    .screen-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #04050c;
+      border: 4px solid #1e293b;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Efek scanline CRT halus */
+    .scanlines {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0) 0px,
+        rgba(255, 255, 255, 0) 2px,
+        rgba(0, 0, 0, 0.18) 3px,
+        rgba(0, 0, 0, 0.18) 4px
+      );
+    }
+
+    .controls {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    button {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      padding: 8px 12px;
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 2px solid #475569;
+      box-shadow: 0 3px 0 #0f172a;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: transform 0.06s ease;
+    }
+
+    button:hover {
+      background: #273549;
+      color: #ffffff;
+    }
+
+    button:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0f172a;
+    }
+
+    button.active {
+      background: #0284c7;
+      border-color: #7dd3fc;
+      color: #ffffff;
+      box-shadow: 0 3px 0 #075985;
+    }
+
+    .hint {
+      margin-top: 10px;
+      font-size: 11px;
+      color: #94a3b8;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="arcade-frame">
+    <div class="header">
+      <div class="title">★ PLANET 8-BIT ★</div>
+      <div class="status" id="statusText">MODE: BUMI | 1X</div>
+    </div>
+
+    <div class="screen-wrap" id="screenWrap" title="Klik layar untuk memunculkan bintang jatuh!">
+      <canvas id="pixelCanvas" width="240" height="180"></canvas>
+      <div class="scanlines"></div>
+    </div>
+
+    <div class="controls">
+      <div class="btn-group" id="planetButtons">
+        <button data-planet="earth" class="active">Bumi</button>
+        <button data-planet="saturn">Saturnus</button>
+        <button data-planet="mars">Mars</button>
+        <button data-planet="neptune">Neptunus</button>
+      </div>
+
+      <div class="btn-group">
+        <button id="toggleMoon" class="active">Bulan: ON</button>
+        <button id="toggleRing">Cincin: OFF</button>
+        <button id="speedBtn">Kecepatan: 1X</button>
+      </div>
+    </div>
+
+    <div class="hint">
+      Tips: Klik di mana saja pada layar luar angkasa untuk memunculkan bintang jatuh 8-bit.
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("pixelCanvas");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const W = canvas.width;   // 240
+    const H = canvas.height;  // 180
+
+    // Buffer piksel langsung agar 100% tajam tanpa anti-aliasing
+    const imageData = ctx.createImageData(W, H);
+    const data = imageData.data;
+
+    // Matriks Bayer 4x4 untuk efek dithering 8-bit klasik
+    const BAYER_4X4 = [
+      [ 0,  8,  2, 10],
+      [12,  4, 14,  6],
+      [ 3, 11,  1,  9],
+      [15,  7, 13,  5]
+    ];
+
+    // State animasi
+    let currentPlanet = "earth";
+    let showMoon = true;
+    let showRing = false;
+    let speedMultiplier = 1;
+    let time = 0;
+
+    // Palet warna tiap planet [gelap, sedang, terang, highlight] dalam RGB
+    const PLANET_THEMES = {
+      earth: {
+        name: "BUMI",
+        radius: 36,
+        atmosphere: [56, 189, 248],
+        ocean: [
+          [10, 28, 74],
+          [19, 62, 138],
+          [37, 99, 235],
+          [96, 165, 250]
+        ],
+        land: [
+          [20, 65, 35],
+          [34, 120, 60],
+          [74, 185, 95],
+          [163, 230, 120]
+        ],
+        ice: [
+          [100, 125, 160],
+          [175, 200, 225],
+          [226, 240, 252],
+          [255, 255, 255]
+        ],
+        cloud: [240, 248, 255],
+        ringColors: [
+          [148, 163, 184],
+          [203, 213, 225],
+          [241, 245, 249]
+        ]
+      },
+      saturn: {
+        name: "SATURNUS",
+        radius: 33,
+        atmosphere: [253, 224, 71],
+        bands: [
+          [[115, 72, 34], [168, 112, 56], [217, 158, 92], [248, 210, 145]],
+          [[92, 58, 30],  [145, 95, 50],  [194, 138, 78], [235, 185, 120]],
+          [[130, 88, 42], [185, 132, 70], [234, 182, 108],[254, 230, 168]],
+          [[100, 68, 38], [156, 108, 62], [208, 155, 98], [245, 204, 148]]
+        ],
+        ringColors: [
+          [161, 118, 74],
+          [214, 175, 122],
+          [245, 222, 179]
+        ]
+      },
+      mars: {
+        name: "MARS",
+        radius: 34,
+        atmosphere: [249, 115, 22],
+        base: [
+          [78, 22, 16],
+          [140, 44, 24],
+          [205, 76, 38],
+          [245, 130, 72]
+        ],
+        darkCrater: [
+          [48, 14, 12],
+          [94, 28, 20],
+          [145, 50, 32],
+          [185, 82, 48]
+        ],
+        ice: [
+          [140, 130, 140],
+          [200, 195, 205],
+          [240, 238, 245],
+          [255, 255, 255]
+        ],
+        ringColors: [
+          [154, 52, 18],
+          [234, 88, 12],
+          [253, 186, 116]
+        ]
+      },
+      neptune: {
+        name: "NEPTUNUS",
+        radius: 35,
+        atmosphere: [34, 211, 238],
+        bands: [
+          [[14, 24, 88],  [26, 52, 148],  [45, 92, 212],  [98, 158, 252]],
+          [[12, 38, 105], [22, 74, 172],  [36, 124, 228], [103, 212, 250]],
+          [[18, 28, 96],  [35, 58, 165],  [62, 108, 224], [125, 182, 255]],
+          [[10, 48, 115], [20, 88, 185],  [34, 148, 235], [135, 230, 255]]
+        ],
+        ringColors: [
+          [30, 64, 175],
+          [56, 189, 248],
+          [186, 230, 253]
+        ]
+      }
+    };
+
+    // Bintang latar belakang (3 lapisan paralaks)
+    const stars = [];
+    for (let i = 0; i < 85; i++) {
+      const layer = i % 3; // 0: jauh, 1: sedang, 2: dekat
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        layer,
+        speed: layer === 0 ? 0.04 : layer === 1 ? 0.09 : 0.16,
+        twinkleOffset: Math.random() * Math.PI * 2,
+        isCross: i % 9 === 0,
+        color:
+          i % 7 === 0 ? [125, 211, 252] :
+          i % 5 === 0 ? [254, 240, 138] :
+          i % 11 === 0 ? [244, 114, 182] :
+          [241, 245, 249]
+      });
+    }
+
+    // Bintang jatuh 8-bit
+    const shootingStars = [];
+    function spawnShootingStar(startX, startY) {
+      shootingStars.push({
+        x: startX ?? (40 + Math.random() * (W - 60)),
+        y: startY ?? (10 + Math.random() * 50),
+        vx: -2.4 - Math.random() * 1.4,
+        vy: 1.1 + Math.random() * 0.8,
+        life: 1.0
+      });
+    }
+
+    // Helper: gambar 1 piksel ke buffer
+    function setPixel(x, y, r, g, b) {
+      const ix = x | 0;
+      const iy = y | 0;
+      if (ix < 0 || ix >= W || iy < 0 || iy >= H) return;
+      const idx = (iy * W + ix) * 4;
+      data[idx] = r;
+      data[idx + 1] = g;
+      data[idx + 2] = b;
+      data[idx + 3] = 255;
+    }
+
+    // Noise deterministik sederhana untuk tekstur permukaan planet
+    function hash2(x, y) {
+      const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+      return n - Math.floor(n);
+    }
+
+    function valueNoise(x, y) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      const fx = x - ix;
+      const fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx);
+      const uy = fy * fy * (3 - 2 * fy);
+
+      const a = hash2(ix, iy);
+      const b = hash2(ix + 1, iy);
+      const c = hash2(ix, iy + 1);
+      const d = hash2(ix + 1, iy + 1);
+
+      return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+    }
+
+    function fbm(x, y) {
+      return (
+        valueNoise(x, y) * 0.55 +
+        valueNoise(x * 2.1 + 3.1, y * 2.1 + 1.7) * 0.30 +
+        valueNoise(x * 4.3 + 7.4, y * 4.3 + 5.2) * 0.15
+      );
+    }
+
+    // Pilih tingkat kecerahan 0..3 dengan Bayer dithering 8-bit
+    function ditherLevel(brightness, px, py) {
+      const threshold = BAYER_4X4[py & 3][px & 3] / 16;
+      const scaled = brightness * 3.2;
+      let level = Math.floor(scaled);
+      if (scaled - level > threshold) level++;
+      return Math.max(0, Math.min(3, level));
+    }
+
+    // Gambar latar belakang luar angkasa + bintang bergerak
+    function drawBackground() {
+      // Latar gelap bertingkat (nebula piksel sangat halus)
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const isDeepBand = ((y + (x >> 3)) % 24) < 12;
+          if (y > 130 && isDeepBand && ((x + y) & 1) === 0) {
+            setPixel(x, y, 8, 10, 24);
+          } else {
+            setPixel(x, y, 5, 6, 16);
+          }
+        }
+      }
+
+      // Bintang paralaks
+      for (const s of stars) {
+        const sx = Math.floor(s.x);
+        const sy = Math.floor(s.y);
+        const twinkle = Math.sin(time * 3 + s.twinkleOffset);
+
+        if (s.isCross && twinkle > 0.2) {
+          setPixel(sx, sy, 255, 255, 255);
+          setPixel(sx - 1, sy, s.color[0], s.color[1], s.color[2]);
+          setPixel(sx + 1, sy, s.color[0], s.color[1], s.color[2]);
+          setPixel(sx, sy - 1, s.color[0], s.color[1], s.color[2]);
+          setPixel(sx, sy + 1, s.color[0], s.color[1], s.color[2]);
+        } else if (twinkle > -0.4) {
+          const dim = s.layer === 0 ? 0.55 : s.layer === 1 ? 0.8 : 1.0;
+          setPixel(
+            sx,
+            sy,
+            (s.color[0] * dim) | 0,
+            (s.color[1] * dim) | 0,
+            (s.color[2] * dim) | 0
+          );
+        }
+      }
+
+      // Bintang jatuh 8-bit
+      for (const st of shootingStars) {
+        const tailLen = 8;
+        for (let i = 0; i < tailLen; i++) {
+          const tx = Math.round(st.x - st.vx * i * 0.6);
+          const ty = Math.round(st.y - st.vy * i * 0.6);
+          const fade = Math.max(0, 1 - i / tailLen) * st.life;
+          if (i === 0) {
+            setPixel(tx, ty, 255, 255, 255);
+          } else {
+            setPixel(tx, ty, (253 * fade) | 0, (224 * fade) | 0, (120 * fade) | 0);
+          }
+        }
+      }
+    }
+
+    // Gambar cincin planet (bagian belakang atau depan)
+    function drawRingHalf(cx, cy, radius, colors, frontHalf) {
+      const rx = radius * 1.95;
+      const ry = radius * 0.52;
+      const tilt = -0.22;
+      const cosT = Math.cos(tilt);
+      const sinT = Math.sin(tilt);
+
+      for (let py = -ry - 14; py <= ry + 14; py++) {
+        for (let px = -rx - 14; px <= rx + 14; px++) {
+          // Putar koordinat sesuai kemiringan cincin
+          const ux = px * cosT + py * sinT;
+          const uy = -px * sinT + py * cosT;
+
+          if (frontHalf && uy < 0) continue;
+          if (!frontHalf && uy >= 0) continue;
+
+          const normDist = Math.sqrt((ux * ux) / (rx * rx) + (uy * uy) / (ry * ry));
+          if (normDist < 0.68 || normDist > 1.0) continue;
+          // Celah Cassini pada cincin
+          if (normDist > 0.83 && normDist < 0.86) continue;
+
+          const screenX = (cx + px) | 0;
+          const screenY = (cy + py) | 0;
+
+          // Bayangan planet di bagian belakang cincin sebelah kanan
+          let shadow = 1.0;
+          if (!frontHalf && ux > -radius * 0.3 && ux < radius * 1.2 && Math.abs(uy) < ry * 0.6) {
+            if ((screenX + screenY) & 1) shadow = 0.4;
+            else shadow = 0.25;
+          }
+
+          const bandIdx = normDist < 0.76 ? 0 : normDist < 0.92 ? 2 : 1;
+          const c = colors[bandIdx];
+          setPixel(screenX, screenY, (c[0] * shadow) | 0, (c[1] * shadow) | 0, (c[2] * shadow) | 0);
+        }
+      }
+    }
+
+    // Gambar planet utama 8-bit yang berotasi
+    function drawPlanet(cx, cy) {
+      const theme = PLANET_THEMES[currentPlanet];
+      const R = theme.radius;
+      const spin = time * 0.55;
+
+      // Arah cahaya dari kiri atas
+      const lx = -0.62;
+      const ly = -0.45;
+      const lz = 0.64;
+
+      for (let py = -R - 2; py <= R + 2; py++) {
+        for (let px = -R - 2; px <= R + 2; px++) {
+          const dist2 = px * px + py * py;
+          const screenX = (cx + px) | 0;
+          const screenY = (cy + py) | 0;
+
+          // Lingkaran atmosfer tipis di tepi planet
+          if (dist2 > R * R && dist2 <= (R + 1.5) * (R + 1.5)) {
+            if (((screenX + screenY) & 1) === 0 && px < R * 0.4) {
+              const a = theme.atmosphere;
+              setPixel(screenX, screenY, (a[0] * 0.45) | 0, (a[1] * 0.45) | 0, (a[2] * 0.45) | 0);
+            }
+            continue;
+          }
+
+          if (dist2 > R * R) continue;
+
+          const nx = px / R;
+          const ny = py / R;
+          const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+
+          // Pencahayaan + dithering 8-bit
+          const diffuse = Math.max(0, nx * lx + ny * ly + nz * lz);
+          const rim = nz < 0.25 ? 0.12 : 0;
+          const level = ditherLevel(diffuse * 0.95 + 0.08 + rim, screenX, screenY);
+
+          // Koordinat bola untuk tekstur
+          const lon = Math.atan2(nx, nz) + spin;
+          const lat = Math.asin(ny);
+
+          // Bungkus koordinat agar mulus 360 derajat
+          const u = Math.cos(lon) * Math.cos(lat) * 2.2;
+          const v = Math.sin(lon) * Math.cos(lat) * 2.2;
+          const w = Math.sin(lat) * 2.2;
+
+          let rgb;
+
+          if (currentPlanet === "earth") {
+            const elev = fbm(u + 4.2, v + w * 1.4 + 1.8);
+            const cloudNoise = fbm(u * 1.5 + time * 0.18 + 9.0, v * 1.5 + w * 1.8);
+
+            if (Math.abs(ny) > 0.84 + (elev - 0.5) * 0.12) {
+              rgb = theme.ice[level];
+            } else if (cloudNoise > 0.65 && level >= 1) {
+              const cFactor = level === 3 ? 1 : level === 2 ? 0.85 : 0.55;
+              rgb = [
+                (theme.cloud[0] * cFactor) | 0,
+                (theme.cloud[1] * cFactor) | 0,
+                (theme.cloud[2] * cFactor) | 0
+              ];
+            } else if (elev > 0.51) {
+              rgb = theme.land[level];
+            } else {
+              rgb = theme.ocean[level];
+            }
+          } else if (currentPlanet === "saturn") {
+            const bandCoord = (ny + 1) * 5 + Math.sin(lon * 2) * 0.12;
+            const bandIdx = Math.abs(Math.floor(bandCoord)) % theme.bands.length;
+            rgb = theme.bands[bandIdx][level];
+          } else if (currentPlanet === "mars") {
+            const crater = fbm(u * 1.8 + 2.5, v * 1.8 + w * 1.6);
+            if (Math.abs(ny) > 0.87) {
+              rgb = theme.ice[level];
+            } else if (crater < 0.44) {
+              rgb = theme.darkCrater[level];
+            } else {
+              rgb = theme.base[level];
+            }
+          } else {
+            // Neptunus + badai besar gelap
+            const bandCoord = (ny + 1) * 4.5 + fbm(u + 1.2, v + w) * 0.5;
+            const bandIdx = Math.abs(Math.floor(bandCoord)) % theme.bands.length;
+            rgb = theme.bands[bandIdx][level];
+
+            // Titik badai gelap
+            const stormLon = ((lon % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+            if (Math.abs(stormLon - 2.2) < 0.35 && Math.abs(ny - 0.18) < 0.14) {
+              rgb = theme.bands[0][Math.max(0, level - 1)];
+            }
+          }
+
+          setPixel(screenX, screenY, rgb[0], rgb[1], rgb[2]);
+        }
+      }
+    }
+
+    // Gambar bulan 8-bit yang mengorbit
+    function drawMoon(mx, my) {
+      const mr = 7;
+      for (let py = -mr; py <= mr; py++) {
+        for (let px = -mr; px <= mr; px++) {
+          if (px * px + py * py > mr * mr) continue;
+          const sx = (mx + px) | 0;
+          const sy = (my + py) | 0;
+          const nx = px / mr;
+          const ny = py / mr;
+          const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+          const light = Math.max(0, nx * -0.6 + ny * -0.4 + nz * 0.68);
+          const lvl = ditherLevel(light + 0.1, sx, sy);
+
+          // Kawah kecil di bulan
+          const isCrater = (px === -2 && py === -1) || (px === 2 && py === 2);
+          const palette = isCrater
+            ? [[60, 65, 80], [95, 102, 120], [130, 138, 156], [160, 168, 185]]
+            : [[80, 86, 102], [132, 140, 158], [190, 198, 214], [240, 244, 252]];
+
+          const c = palette[lvl];
+          setPixel(sx, sy, c[0], c[1], c[2]);
+        }
+      }
+    }
+
+    function update(dt) {
+      time += dt * speedMultiplier;
+
+      // Gerakkan bintang latar
+      for (const s of stars) {
+        s.x -= s.speed * (dt * 60) * Math.max(0.25, speedMultiplier);
+        if (s.x < 0) {
+          s.x = W - 1;
+          s.y = Math.random() * H;
+        }
+      }
+
+      // Gerakkan bintang jatuh
+      for (let i = shootingStars.length - 1; i >= 0; i--) {
+        const st = shootingStars[i];
+        st.x += st.vx * (dt * 60);
+        st.y += st.vy * (dt * 60);
+        st.life -= dt * 1.4;
+        if (st.life <= 0 || st.x < -20 || st.y > H + 20) {
+          shootingStars.splice(i, 1);
+        }
+      }
+
+      // Bintang jatuh acak sesekali
+      if (Math.random() < 0.008 * speedMultiplier) {
+        spawnShootingStar();
+      }
+    }
+
+    function render() {
+      drawBackground();
+
+      const theme = PLANET_THEMES[currentPlanet];
+      const cx = W / 2;
+      // Gerakan melayang naik-turun halus khas game 8-bit
+      const cy = H / 2 + Math.round(Math.sin(time * 1.5) * 3);
+
+      // Hitung posisi orbit bulan
+      const orbitAngle = time * 1.15;
+      const moonX = cx + Math.cos(orbitAngle) * 68;
+      const moonY = cy + Math.sin(orbitAngle) * 20 - Math.cos(orbitAngle) * 6;
+      const moonInFront = Math.sin(orbitAngle) > 0;
+
+      if (showMoon && !moonInFront) {
+        drawMoon(moonX, moonY);
+      }
+
+      if (showRing) {
+        drawRingHalf(cx, cy, theme.radius, theme.ringColors, false);
+      }
+
+      drawPlanet(cx, cy);
+
+      if (showRing) {
+        drawRingHalf(cx, cy, theme.radius, theme.ringColors, true);
+      }
+
+      if (showMoon && moonInFront) {
+        drawMoon(moonX, moonY);
+      }
+
+      ctx.putImageData(imageData, 0, 0);
+    }
+
+    // Loop animasi utama
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    // Kontrol UI
+    const statusText = document.getElementById("statusText");
+    const planetButtons = document.querySelectorAll("#planetButtons button");
+    const toggleMoonBtn = document.getElementById("toggleMoon");
+    const toggleRingBtn = document.getElementById("toggleRing");
+    const speedBtn = document.getElementById("speedBtn");
+
+    function updateStatus() {
+      const speedLabel = speedMultiplier === 0 ? "PAUSE" : `${speedMultiplier}X`;
+      statusText.textContent = `MODE: ${PLANET_THEMES[currentPlanet].name} | ${speedLabel}`;
+    }
+
+    planetButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        planetButtons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentPlanet = btn.dataset.planet;
+
+        // Aktifkan cincin otomatis saat memilih Saturnus
+        if (currentPlanet === "saturn") {
+          showRing = true;
+          toggleRingBtn.textContent = "Cincin: ON";
+          toggleRingBtn.classList.add("active");
+        }
+        updateStatus();
+      });
+    });
+
+    toggleMoonBtn.addEventListener("click", () => {
+      showMoon = !showMoon;
+      toggleMoonBtn.textContent = `Bulan: ${showMoon ? "ON" : "OFF"}`;
+      toggleMoonBtn.classList.toggle("active", showMoon);
+    });
+
+    toggleRingBtn.addEventListener("click", () => {
+      showRing = !showRing;
+      toggleRingBtn.textContent = `Cincin: ${showRing ? "ON" : "OFF"}`;
+      toggleRingBtn.classList.toggle("active", showRing);
+    });
+
+    const speeds = [1, 2, 0];
+    let speedIdx = 0;
+    speedBtn.addEventListener("click", () => {
+      speedIdx = (speedIdx + 1) % speeds.length;
+      speedMultiplier = speeds[speedIdx];
+      speedBtn.textContent = speedMultiplier === 0 ? "Kecepatan: PAUSE" : `Kecepatan: ${speedMultiplier}X`;
+      updateStatus();
+    });
+
+    // Klik kanvas untuk memunculkan bintang jatuh di posisi klik
+    document.getElementById("screenWrap").addEventListener("click", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * W;
+      const y = ((e.clientY - rect.top) / rect.height) * H;
+      spawnShootingStar(x, y);
+    });
+  </script>
+</body>
+</html>
