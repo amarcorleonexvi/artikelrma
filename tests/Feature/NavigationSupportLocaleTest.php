@@ -80,6 +80,12 @@ class NavigationSupportLocaleTest extends TestCase
         $this->get(route('articles.index'))
             ->assertOk()
             ->assertSee('Trending Artikel')
+            ->assertSee('Pendidikan &amp; Literasi', false)
+            ->assertSee('Teknologi &amp; AI', false)
+            ->assertSee('Psikologi &amp; Gaya Hidup', false)
+            ->assertSee('Sains &amp; Sejarah', false)
+            ->assertSee('Ekonomi &amp; Geopolitik', false)
+            ->assertSee('Opini &amp; Esai', false)
             ->assertSee('Artikel Paling Ramai');
     }
 

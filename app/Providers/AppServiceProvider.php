@@ -8,6 +8,7 @@ use App\Models\NavigationItem;
 use App\Models\SupportMessage;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -26,6 +27,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (app()->isProduction()) {
+            URL::forceScheme('https');
+        }
+
         View::composer('layouts.app', function ($view) {
             $footerContacts = Schema::hasTable('contacts')
                 ? Contact::query()
@@ -52,6 +57,22 @@ class AppServiceProvider extends ServiceProvider
                     ->get()
                 : collect();
 
+            $navArticles = Schema::hasTable('articles')
+                ? Article::query()
+                    ->withCount('comments')
+                    ->latest()
+                    ->get()
+                : collect();
+
+            $navCategories = collect(Article::CATEGORIES)->map(function (string $description, string $name) use ($navArticles) {
+                return [
+                    'name' => $name,
+                    'description' => $description,
+                    'articles' => $navArticles->where('category', $name)->take(3)->values(),
+                    'total' => $navArticles->where('category', $name)->count(),
+                ];
+            });
+
             $unreadSupportCount = (Auth::check() && Auth::user()->isAdmin() && Schema::hasTable('support_messages'))
                 ? SupportMessage::query()->where('is_read_by_admin', false)->count()
                 : 0;
@@ -60,6 +81,8 @@ class AppServiceProvider extends ServiceProvider
                 'footerContacts' => $footerContacts,
                 'navItems' => $navItems,
                 'trendingArticles' => $trendingArticles,
+                'navArticles' => $navArticles->take(8),
+                'navCategories' => $navCategories,
                 'unreadSupportCount' => $unreadSupportCount,
             ]);
         });

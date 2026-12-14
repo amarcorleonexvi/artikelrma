@@ -1,9 +1,47 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
 
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Instrument Sans', sans-serif;
+    --font-headline: 'Instrument Sans', sans-serif;
+    --font-title: 'Instrument Sans', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-label: 'Instrument Sans', sans-serif;
+
+    --color-crimson-primary: #B91C1C;
+    --color-crimson-hover: #991B1B;
+    --color-crimson-tint: #3B0D11;
+    --color-crimson-accent: #F87171;
+    --color-crimson-accent-hover: #FCA5A5;
+    --color-success: #047857;
+    --color-on-success: #FFFFFF;
+    --color-success-container: #052E16;
+    --color-on-success-container: #6EE7B7;
+    --color-danger: #DC2626;
+    --color-on-danger: #FFFFFF;
+    --color-danger-container: #3B0D11;
+    --color-on-danger-container: #FDA4AF;
+    --color-dark-primary: #B91C1C;
+    --color-dark-on-primary: #FFFFFF;
+    --color-dark-primary-container: #3B0D11;
+    --color-dark-on-primary-container: #FCA5A5;
+    --color-dark-secondary: #27272F;
+    --color-dark-on-secondary: #F4F4F5;
+    --color-dark-surface: #0D0D10;
+    --color-dark-on-surface: #F4F4F5;
+    --color-dark-surface-container-lowest: #141418;
+    --color-dark-surface-container-low: #1A1A20;
+    --color-dark-surface-container: #222229;
+    --color-dark-surface-container-high: #2C2C35;
+    --color-dark-on-surface-variant: #D4D4D8;
+    --color-dark-muted: #A1A1AA;
+    --color-dark-outline: #52525B;
+    --color-dark-outline-variant: #27272F;
 }

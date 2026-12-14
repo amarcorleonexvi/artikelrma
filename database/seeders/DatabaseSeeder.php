@@ -42,6 +42,7 @@ class DatabaseSeeder extends Seeder
             [
                 'user_id' => $admin->id,
                 'title' => 'Selamat Datang di ArtikelRMA',
+                'category' => 'Teknologi & AI',
                 'content' => "Selamat datang di website ArtikelRMA!\n\nAplikasi ini dibangun menggunakan Laravel, Blade, Tailwind CSS, Alpine.js, dan PostgreSQL (Supabase).\n\nSilakan daftar atau masuk untuk menambahkan komentar pada artikel.",
             ],
         );

@@ -10,10 +10,24 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-#[Fillable(['user_id', 'title', 'slug', 'content', 'image'])]
+#[Fillable(['user_id', 'title', 'slug', 'category', 'content', 'image'])]
 class Article extends Model
 {
     use HasFactory;
+
+    /**
+     * Supported editorial categories (genres) and their descriptions.
+     *
+     * @var array<string, string>
+     */
+    public const CATEGORIES = [
+        'Pendidikan & Literasi' => 'Metode belajar, dunia kampus, pengembangan diri',
+        'Teknologi & AI' => 'Kecerdasan buatan, transformasi digital, keamanan siber',
+        'Psikologi & Gaya Hidup' => 'Kesehatan mental, relasi sosial, produktivitas',
+        'Sains & Sejarah' => 'Penemuan ilmiah, arkeologi, forensik, fenomena alam',
+        'Ekonomi & Geopolitik' => 'Isu global, ketahanan pangan, bisnis, keuangan',
+        'Opini & Esai' => 'Tulisan reflektif, budaya populer, sudut pandang sosial',
+    ];
 
     /**
      * Use slug for route model binding.
@@ -44,7 +58,7 @@ class Article extends Model
      */
     public function imageUrl(): ?string
     {
-        return $this->image ? Storage::disk('public')->url($this->image) : null;
+        return $this->image ? Storage::disk(config('filesystems.public_disk', 'public'))->url($this->image) : null;
     }
 
     /**

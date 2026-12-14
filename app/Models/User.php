@@ -44,7 +44,7 @@ class User extends Authenticatable
      */
     public function avatarUrl(): ?string
     {
-        return $this->avatar ? Storage::disk('public')->url($this->avatar) : null;
+        return $this->avatar ? Storage::disk(config('filesystems.public_disk', 'public'))->url($this->avatar) : null;
     }
 
     /**

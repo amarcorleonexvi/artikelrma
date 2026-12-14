@@ -111,6 +111,7 @@ class ArticlePlatformTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.articles.store'), [
                 'title' => 'Panduan PostgreSQL',
+                'category' => 'Teknologi & AI',
                 'content' => 'Menggunakan PostgreSQL Supabase dengan Laravel.',
             ])
             ->assertRedirect(route('admin.articles.index'));
@@ -118,6 +119,7 @@ class ArticlePlatformTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.articles.store'), [
                 'title' => 'Panduan PostgreSQL',
+                'category' => 'Teknologi & AI',
                 'content' => 'Artikel kedua dengan judul yang sama.',
             ])
             ->assertRedirect(route('admin.articles.index'));
@@ -129,6 +131,7 @@ class ArticlePlatformTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.articles.update', $first), [
                 'title' => 'Panduan PostgreSQL Lengkap',
+                'category' => 'Pendidikan & Literasi',
                 'content' => 'Konten yang telah diperbarui oleh admin.',
             ])
             ->assertRedirect(route('admin.articles.index'));
@@ -172,6 +175,7 @@ class ArticlePlatformTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.articles.store'), [
                 'title' => 'Artikel Dengan Gambar',
+                'category' => 'Sains & Sejarah',
                 'content' => 'Konten artikel yang memiliki gambar sampul.',
                 'image' => $firstImage,
             ])
@@ -193,6 +197,7 @@ class ArticlePlatformTest extends TestCase
         $this->actingAs($admin)
             ->put(route('admin.articles.update', $article), [
                 'title' => 'Artikel Dengan Gambar',
+                'category' => 'Sains & Sejarah',
                 'content' => 'Konten diperbarui dengan gambar baru.',
                 'image' => $secondImage,
             ])

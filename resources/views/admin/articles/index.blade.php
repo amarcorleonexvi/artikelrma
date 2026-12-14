@@ -51,7 +51,11 @@
                                         <a href="{{ route('articles.show', $article) }}" class="font-semibold text-dark-on-surface hover:text-crimson-accent transition">
                                             {{ $article->title }}
                                         </a>
-                                        <div class="text-xs text-dark-muted mt-0.5">/{{ $article->slug }}</div>
+                                        <div class="flex items-center gap-2 text-xs text-dark-muted mt-0.5">
+                                            <span class="text-crimson-accent font-medium">{{ $article->category }}</span>
+                                            <span>&bull;</span>
+                                            <span>/{{ $article->slug }}</span>
+                                        </div>
                                     </div>
                                 </div>
                             </td>

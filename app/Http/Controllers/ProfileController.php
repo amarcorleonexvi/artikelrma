@@ -35,14 +35,15 @@ class ProfileController extends Controller
         ]);
 
         $avatarPath = $user->avatar;
+        $disk = config('filesystems.public_disk', 'public');
 
         if ($request->hasFile('avatar')) {
             if ($user->avatar) {
-                Storage::disk('public')->delete($user->avatar);
+                Storage::disk($disk)->delete($user->avatar);
             }
-            $avatarPath = $request->file('avatar')->store('avatars', 'public');
+            $avatarPath = $request->file('avatar')->store('avatars', $disk);
         } elseif ($request->boolean('remove_avatar') && $user->avatar) {
-            Storage::disk('public')->delete($user->avatar);
+            Storage::disk($disk)->delete($user->avatar);
             $avatarPath = null;
         }
 

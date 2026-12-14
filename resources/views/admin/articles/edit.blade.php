@@ -24,6 +24,19 @@
                 @enderror
             </div>
 
+            <div>
+                <label for="category" class="block text-sm font-label font-medium text-dark-on-surface mb-1">Kategori / Genre</label>
+                <select id="category" name="category" required
+                    class="w-full rounded-xl border border-dark-outline-variant bg-dark-surface-container-low text-dark-on-surface px-3.5 py-2.5 text-sm focus:border-crimson-primary focus:ring-2 focus:ring-crimson-accent outline-none">
+                    @foreach ($categories as $catName => $catDesc)
+                        <option value="{{ $catName }}" @selected(old('category', $article->category) === $catName)>{{ $catName }} &mdash; {{ $catDesc }}</option>
+                    @endforeach
+                </select>
+                @error('category')
+                    <p class="mt-1 text-xs text-crimson-accent">{{ $message }}</p>
+                @enderror
+            </div>
+
             <div x-data="{ preview: null }">
                 <label for="image" class="block text-sm font-label font-medium text-dark-on-surface mb-1">Gambar Sampul (Opsional)</label>
                 @if ($article->imageUrl())

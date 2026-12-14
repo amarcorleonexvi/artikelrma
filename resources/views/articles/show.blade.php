@@ -10,6 +10,9 @@
 
     <article class="bg-dark-surface-container-lowest rounded-2xl border border-dark-outline-variant p-6 sm:p-10 shadow-sm">
         <header class="mb-8 pb-6 border-b border-dark-outline-variant text-center">
+            <a href="{{ route('articles.index', ['category' => $article->category]) }}" class="inline-block font-label text-xs font-bold uppercase tracking-widest text-crimson-accent hover:underline mb-3">
+                {{ $article->category }}
+            </a>
             <h1 class="font-headline text-3xl sm:text-4xl font-bold text-dark-on-surface leading-tight mb-4">
                 {{ $article->title }}
             </h1>

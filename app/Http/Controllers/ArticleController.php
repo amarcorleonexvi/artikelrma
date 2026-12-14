@@ -14,10 +14,14 @@ class ArticleController extends Controller
     public function index(Request $request): View
     {
         $search = trim((string) $request->query('q', ''));
+        $category = trim((string) $request->query('category', ''));
 
         $articles = Article::query()
             ->with('user')
             ->withCount('comments')
+            ->when($category !== '', function ($query) use ($category) {
+                $query->where('category', $category);
+            })
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($subQuery) use ($search) {
                     $subQuery->where('title', 'like', "%{$search}%")
@@ -31,6 +35,7 @@ class ArticleController extends Controller
         return view('articles.index', [
             'articles' => $articles,
             'search' => $search,
+            'selectedCategory' => $category,
         ]);
     }
 
