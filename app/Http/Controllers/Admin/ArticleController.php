@@ -51,7 +51,7 @@ class ArticleController extends Controller
         ]);
 
         $imagePath = $request->hasFile('image')
-            ? $request->file('image')->store('articles', config('filesystems.public_disk', 'public'))
+            ? $request->file('image')->store('articles', 'public')
             : null;
 
         $request->user()->articles()->create([
@@ -97,15 +97,13 @@ class ArticleController extends Controller
 
         $imagePath = $article->image;
 
-        $disk = config('filesystems.public_disk', 'public');
-
         if ($request->hasFile('image')) {
             if ($article->image) {
-                Storage::disk($disk)->delete($article->image);
+                Storage::disk('public')->delete($article->image);
             }
-            $imagePath = $request->file('image')->store('articles', $disk);
+            $imagePath = $request->file('image')->store('articles', 'public');
         } elseif ($request->boolean('remove_image') && $article->image) {
-            Storage::disk($disk)->delete($article->image);
+            Storage::disk('public')->delete($article->image);
             $imagePath = null;
         }
 
@@ -128,7 +126,7 @@ class ArticleController extends Controller
     public function destroy(Article $article): RedirectResponse
     {
         if ($article->image) {
-            Storage::disk(config('filesystems.public_disk', 'public'))->delete($article->image);
+            Storage::disk('public')->delete($article->image);
         }
 
         $article->delete();

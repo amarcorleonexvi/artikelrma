@@ -58,7 +58,7 @@ class Article extends Model
      */
     public function imageUrl(): ?string
     {
-        return $this->image ? Storage::disk(config('filesystems.public_disk', 'public'))->url($this->image) : null;
+        return $this->image ? Storage::disk('public')->url($this->image) : null;
     }
 
     /**
